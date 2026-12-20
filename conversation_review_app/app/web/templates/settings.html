@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Settings</h1>
+<form method="post">
+  <div class="field">
+    <label for="agent_name">Agent name</label><br>
+    <input id="agent_name" name="agent_name" value="{{ settings.agent_name }}" list="agent_names" size="40">
+    <datalist id="agent_names"></datalist>
+    <button type="button" id="detect">Detect agents</button>
+    <span id="detect_status" class="muted" role="status"></span>
+    <div id="detected_agents_group" class="field" hidden>
+      <label for="detected_agents">Detected agent</label><br>
+      <select id="detected_agents">
+        <option value="">Choose an agent</option>
+      </select>
+    </div>
+    {% if errors.agent_name %}<div class="error">{{ errors.agent_name }}</div>{% endif %}
+  </div>
+  <div class="field">
+    <label for="lookback_days">Lookback days</label><br>
+    <input id="lookback_days" name="lookback_days" type="number" min="1" max="90" value="{{ settings.lookback_days }}">
+    {% if errors.lookback_days %}<div class="error">{{ errors.lookback_days }}</div>{% endif %}
+  </div>
+  <button type="submit">Save</button>
+</form>
+{% if saved %}<p>Settings saved.</p>{% endif %}
+<script>
+  const detectButton = document.querySelector('#detect');
+  const detectStatus = document.querySelector('#detect_status');
+  const detectedGroup = document.querySelector('#detected_agents_group');
+  const detectedSelect = document.querySelector('#detected_agents');
+  const agentInput = document.querySelector('#agent_name');
+  const datalist = document.querySelector('#agent_names');
+
+  detectedSelect.addEventListener('change', () => {
+    if (detectedSelect.value) agentInput.value = detectedSelect.value;
+  });
+
+  detectButton.addEventListener('click', async () => {
+    detectButton.disabled = true;
+    detectStatus.textContent = 'Detecting agents...';
+    detectStatus.className = '';
+    detectedGroup.hidden = true;
+    try {
+      const response = await fetch('/settings/agents');
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.detail || 'Could not detect agents.');
+      const agents = Array.isArray(result) ? result : [];
+      datalist.innerHTML = agents.map(a => `<option value="${a.agent}"></option>`).join('');
+      detectedSelect.innerHTML = '<option value="">Choose an agent</option>' + agents.map(a => {
+        const name = String(a.agent).replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+        return `<option value="${name}">${name}</option>`;
+      }).join('');
+      if (!agents.length) {
+        detectStatus.textContent = 'No agents found in Application Insights.';
+        detectStatus.className = 'error';
+      } else {
+        detectedGroup.hidden = false;
+        detectStatus.textContent = `${agents.length} agent${agents.length === 1 ? '' : 's'} detected.`;
+        detectStatus.className = '';
+      }
+    } catch (error) {
+      detectStatus.textContent = error.message;
+      detectStatus.className = 'error';
+    } finally {
+      detectButton.disabled = false;
+    }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Conversations</h1>
+<p>Agent: {{ agent_name }} | <a href="?refresh=1">Refresh</a></p>
+{% if error %}<div class="warning">{{ error }}</div>{% endif %}
+{% if truncated %}<div class="warning">Showing the latest 500; reduce the lookback to see fewer.</div>{% endif %}
+<form id="conversation-export-form">
+<table data-sortable>
+  <thead><tr>
+    <th data-sort-type="text"><input type="checkbox" id="select-all-conversations" aria-label="Select all conversations"><span> Select</span></th>
+    <th data-sortable data-sort-type="text">Conversation ID</th>
+    <th data-sortable data-sort-type="date">First seen</th>
+    <th data-sortable data-sort-type="date">Last seen</th>
+    <th data-sortable data-sort-type="number">Traces</th>
+    <th data-sortable data-sort-type="number">Turns</th>
+    <th data-sortable data-sort-type="number">Failed spans</th>
+    <th data-sortable data-sort-type="text">Notes</th>
+  </tr></thead>
+  <tbody>
+  {% for row in conversations %}
+    <tr>
+      <td><input type="checkbox" name="conversation_ids" value="{{ row.ConversationId }}" aria-label="Select conversation {{ row.ConversationId }}"></td>
+      <td><a href="/conversations/{{ row.ConversationId | urlencode }}">{{ row.ConversationId }}</a>{% if row.Edited %} <span class="edited-badge" title="Edited JSON">Edited</span>{% endif %}</td>
+      <td data-time="{{ row.FirstSeen }}">{{ row.FirstSeen }}</td><td data-time="{{ row.LastSeen }}">{{ row.LastSeen }}</td>
+      <td>{{ row.Traces }}</td><td>{{ row.Turns }}</td><td>{{ row.FailedSpans }}</td>
+      <td class="notes-cell">{% if row.NoteFull %}<span class="note-preview" data-full-note="{{ row.NoteFull | e }}" data-note-updated="{{ row.NoteUpdated }}" tabindex="0"><span class="note-truncated">{{ row.NotePreview }}</span>{% if row.NoteFull|length > row.NotePreview|length %}<span aria-hidden="true">…</span>{% endif %}</span><span class="note-tooltip" role="tooltip"><strong>Note</strong><span>{{ row.NoteFull }}</span><small>Last updated {{ row.NoteUpdated }}</small></span>{% else %}<span class="muted">No notes</span>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+<div class="dataset-actions">
+  <button type="submit" id="export-json-button" disabled>Export JSON</button>
+  <span id="export-selection-count">0 selected</span>
+  <a id="download-export-json" hidden><button type="button">Download JSONL</button></a>
+</div>
+</form>
+<section id="conversation-export-preview" hidden aria-label="Evaluation dataset preview">
+  <h2>Evaluation dataset preview</h2>
+  <pre id="conversation-export-json-source" hidden></pre>
+  <div id="conversation-export-json" class="code-view" data-code-view data-code-source="#conversation-export-json-source"></div>
+</section>
+{% endblock %}

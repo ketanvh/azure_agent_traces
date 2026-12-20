@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Conversation flow</h1>
+<p>Agent: {{ agent_name }}</p>
+<p class="trace-id">Conversation: {{ conversation_id }}</p>
+<nav class="conversation-tabs" aria-label="Conversation views">
+  <a href="/conversations/{{ conversation_id | urlencode }}/trace">Trace</a>
+  <a class="active" href="/conversations/{{ conversation_id | urlencode }}/flow">Flow</a>
+  <a href="/conversations/{{ conversation_id | urlencode }}/dataset">Eval JSON</a>
+</nav>
+<section class="notes-panel" data-note-panel data-conversation-id="{{ conversation_id }}">
+  <div class="notes-heading"><strong>Notes</strong><span data-note-count>0 / 10,000</span></div>
+  <textarea maxlength="10000" aria-label="Conversation notes" data-note-text>{{ note.notes }}</textarea>
+  <div class="notes-actions">
+    <button type="button" data-note-save>Save</button>
+    <span data-note-status>{% if note.updated_at %}Last saved {{ note.updated_at }}{% else %}Not saved{% endif %}</span>
+  </div>
+</section>
+<p><a href="/conversations">Back to conversations</a></p>
+{% if error %}<div class="warning" role="alert">{{ error }}</div>
+{% else %}
+  {% if truncated %}<div class="warning" role="alert">Telemetry was truncated at 5,000 spans or content records. Reduce the lookback period to see the complete flow.</div>{% endif %}
+  {% if not traces %}<p>No traces found for this conversation in the selected lookback period.</p>{% endif %}
+  {% for trace in traces %}
+    <section class="flow-view">
+      <h2 class="trace-id">Trace {{ trace.id }}{% if trace.started %} <small class="trace-started"><time data-time="{{ trace.started }}">{{ trace.started }}</time></small>{% endif %}</h2>
+      {% for card in trace.cards %}
+        <section class="flow-step {{ card.style }}">
+          <div class="step-title">{{ card.title }}</div>
+          <div class="markdown-content">{{ card.markdown | markdown | safe }}</div>
+        </section>
+      {% endfor %}
+      {% if trace.unmatched %}
+        <details class="unmatched"><summary>Unmatched content ({{ trace.unmatched|length }})</summary>
+          {% for item in trace.unmatched %}<div class="code-view" data-code-view>{{ item }}</div>{% endfor %}
+        </details>
+      {% endif %}
+      <details class="raw-telemetry"><summary>View raw telemetry</summary><div class="code-view" data-code-view>{{ trace.raw }}</div></details>
+    </section>
+  {% endfor %}
+{% endif %}
+{% endblock %}

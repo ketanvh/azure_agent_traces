@@ -1,0 +1,9 @@
+/old/
+/conversation_review_app_plan.md
+/.env
+/.vent3-14/
+.pytest_cache/
+*.egg-info/
+/debug.log
+__pycache__/
+.ipynb_checkpoints/

@@ -1,0 +1,56 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Eval JSON</h1>
+<p>Agent: {{ agent_name }}</p>
+<p class="trace-id">Conversation: {{ conversation_id }}</p>
+<nav class="conversation-tabs" aria-label="Conversation views">
+  <a href="/conversations/{{ conversation_id | urlencode }}/trace">Trace</a>
+  <a href="/conversations/{{ conversation_id | urlencode }}/flow">Flow</a>
+  <a class="active" href="/conversations/{{ conversation_id | urlencode }}/dataset">Eval JSON</a>
+</nav>
+<section class="notes-panel" data-note-panel data-conversation-id="{{ conversation_id }}">
+  <div class="notes-heading"><strong>Notes</strong><span data-note-count>0 / 10,000</span></div>
+  <textarea maxlength="10000" aria-label="Conversation notes" data-note-text>{{ note.notes }}</textarea>
+  <div class="notes-actions">
+    <button type="button" data-note-save>Save</button>
+    <span data-note-status>{% if note.updated_at %}Last saved {{ note.updated_at }}{% else %}Not saved{% endif %}</span>
+  </div>
+</section>
+<p><a href="/conversations">Back to conversations</a></p>
+{% if error %}<div class="warning" role="alert">{{ error }}</div>
+{% elif issues %}
+  <div class="warning dataset-issues" role="alert">
+    <strong>Dataset not generated</strong>
+    <ul>{% for issue in issues %}<li>{{ issue }}</li>{% endfor %}</ul>
+  </div>
+{% else %}
+  <div class="dataset-summary">
+    <span><strong>Turns:</strong> {{ turns }}</span>
+    <span><strong>Tool calls:</strong> {{ tool_calls }}</span>
+  </div>
+  {% if instruction_status %}
+    <div class="{% if 'No developer or system' in instruction_status %}warning{% endif %} dataset-instruction-status">{{ instruction_status }}</div>
+  {% endif %}
+  {% if warnings %}
+    <div class="warning dataset-issues">
+      <strong>Warnings</strong>
+      <ul>{% for warning in warnings %}<li>{{ warning }}</li>{% endfor %}</ul>
+    </div>
+  {% endif %}
+  <div class="dataset-actions">
+    <button type="button" data-copy-json="#dataset-original-source">Copy Eval JSON</button>
+    <a href="/conversations/{{ conversation_id | urlencode }}/dataset.jsonl"><button type="button">Download .jsonl</button></a>
+  </div>
+  <span id="dataset-golden-status">Generated from App Insights{% if has_override %} using a saved local override{% endif %}</span>
+  <h2>Original from App Insights</h2>
+  <pre id="dataset-original-source" class="dataset-source" hidden>{{ dataset_text }}</pre>
+  <div id="dataset-original-json" class="code-view" data-code-view data-code-source="#dataset-original-source"></div>
+  <section id="edited-json-section" hidden aria-hidden="true">
+    <h2>Edited JSON{% if has_override %} <span class="edited-badge">Override</span>{% endif %}</h2>
+    <pre id="dataset-golden-source" class="dataset-source" hidden>{{ override_text }}</pre>
+    <div id="dataset-golden-json" class="code-view" data-code-view data-code-source="#dataset-golden-source"></div>
+  </section>
+  <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
+  <p><a href="https://learn.microsoft.com/azure/ai-foundry/concepts/evaluation-evaluators-samples" target="_blank" rel="noopener">Microsoft Learn: Foundry evaluators</a></p>
+{% endif %}
+{% endblock %}

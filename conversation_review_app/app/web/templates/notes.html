@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Notes</h1>
+<p>Agent: {{ agent_name }}</p>
+<form method="get" class="notes-filter">
+  <label>
+    <input type="checkbox" name="only_with_notes" value="1"{% if only_with_notes %} checked{% endif %}>
+    Only with notes
+  </label>
+  <button type="submit">Filter</button>
+</form>
+{% if error %}<div class="warning">{{ error }}</div>{% endif %}
+{% if truncated %}<div class="warning">Showing the latest 500 conversations from the telemetry window. Some recent conversations may be omitted.</div>{% endif %}
+<table data-sortable>
+  <thead><tr>
+    <th data-sortable data-sort-type="text">Conversation ID</th>
+    <th data-sortable data-sort-type="text">Notes</th>
+    <th data-sortable data-sort-type="date" data-sort-direction="desc">Last updated</th>
+    <th data-sortable data-sort-type="text">Telemetry</th>
+  </tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr>
+      <td>
+        {% if row.InWindow %}
+          <a href="/conversations/{{ row.ConversationId | urlencode }}/trace">{{ row.ConversationId }}</a>
+        {% else %}
+          {{ row.ConversationId }}
+        {% endif %}
+      </td>
+      <td class="notes-full">{% if row.Notes %}{{ row.Notes }}{% else %}<span class="muted">No notes</span>{% endif %}</td>
+      {% if row.UpdatedAt %}<td data-time="{{ row.UpdatedAt }}">{{ row.UpdatedAt }}</td>{% else %}<td><span class="muted">-</span></td>{% endif %}
+      <td>{% if row.InWindow %}<span>In window</span>{% else %}<span class="muted">Telemetry not in window</span>{% endif %}</td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

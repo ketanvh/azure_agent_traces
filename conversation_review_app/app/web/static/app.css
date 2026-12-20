@@ -1,0 +1,81 @@
+body { font-family: Segoe UI, sans-serif; color: #1f2933; background: #f6f8fa; margin: 0; }
+nav { display: flex; gap: 16px; padding: 14px 24px; background: #172b4d; }
+nav a { color: white; text-decoration: none; }
+main { max-width: 1100px; margin: 24px auto; padding: 0 20px; }
+table { width: 100%; border-collapse: collapse; background: white; table-layout: fixed; }
+th, td { text-align: left; padding: 10px; border-bottom: 1px solid #dde3e8; overflow: hidden; text-overflow: ellipsis; }
+th[data-resizable] { resize: horizontal; overflow: auto; min-width: 80px; }
+td { position: relative; }
+.notes-cell { overflow: visible; }
+.note-preview { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: help; }
+.note-truncated { white-space: nowrap; }
+.notes-full { white-space: pre-wrap; overflow-wrap: anywhere; }
+.note-tooltip { display: none; position: absolute; z-index: 20; left: 8px; top: calc(100% - 4px); width: min(480px, 70vw); max-height: 240px; overflow: auto; padding: 10px 12px; background: #172b4d; color: white; border-radius: 4px; box-shadow: 0 6px 18px rgba(23, 43, 77, 0.24); white-space: pre-wrap; overflow-wrap: anywhere; }
+.note-tooltip strong, .note-tooltip small { display: block; }
+.note-tooltip small { margin-top: 8px; color: #d8e0e8; }
+td:hover > .note-tooltip, .note-preview:focus + .note-tooltip { display: block; }
+th[data-sortable] button { border: 0; background: transparent; color: inherit; font: inherit; font-weight: 700; padding: 0; cursor: pointer; width: 100%; text-align: left; }
+th[data-sortable] button::after { content: " ↕"; color: #66788a; }
+th[data-sort-direction="asc"] button::after { content: " ↑"; }
+th[data-sort-direction="desc"] button::after { content: " ↓"; }
+input, button, select { font: inherit; padding: 8px; }
+.field { margin-bottom: 12px; }
+.error { color: #b42318; }
+.warning { padding: 10px; background: #fff4ce; border: 1px solid #d6b656; }
+.trace-id, .span-content { overflow-wrap: anywhere; }
+.trace-started { display: block; margin-top: 4px; color: #526579; font-size: 0.75rem; font-weight: 400; }
+.trace-controls { margin: 16px 0; }
+.trace-view { margin: 20px 0; background: white; }
+.trace-view h2 { font-size: 1.1rem; padding: 12px; }
+.trace-view summary { cursor: pointer; padding: 8px; border-bottom: 1px solid #dde3e8; }
+.span-details > summary { display: flex; align-items: center; gap: 12px; }
+.span-label { width: 52%; overflow-wrap: anywhere; box-sizing: border-box; }
+.span-label small { color: #526579; }
+.track { width: 48%; height: 12px; position: relative; background: #e3e8ed; }
+.bar { position: absolute; height: 12px; background: #0078d4; }
+.bar.failed { background: #d13438; }
+.bar.unknown { background: #777; }
+.span-content { padding: 12px 20px; }
+.trace-view pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 24rem; overflow: auto; background: #f3f5f7; padding: 12px; }
+.trace-view pre.sql { background: #fff4ce; border-left: 4px solid #c08000; }
+
+.conversation-tabs { display: flex; gap: 4px; margin: 12px 0; }
+.conversation-tabs a { padding: 8px 12px; color: #1f2933; background: #e8edf2; border-radius: 4px 4px 0 0; text-decoration: none; }
+.conversation-tabs a.active { background: white; border-bottom: 3px solid #0078d4; font-weight: 700; }
+.flow-view { margin: 20px 0; }
+.flow-view h2 { font-size: 1.1rem; }
+.flow-step { border-left: 4px solid #8794a2; background: #f4f6f8; color: #202124; border-radius: 4px; padding: 10px 14px; margin: 8px 0; }
+.flow-step.user { border-color: #0078d4; }
+.flow-step.tool { border-color: #8661c5; }
+.flow-step.sql { border-color: #d28a00; }
+.flow-step.result { border-color: #28956a; }
+.flow-step.answer { border-color: #0078d4; background: #e9f4ff; }
+.step-title { font-weight: 700; margin-bottom: 4px; }
+.flow-step pre, .flow-view details pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 24rem; overflow: auto; margin: 0; }
+.markdown-content { overflow-wrap: anywhere; }
+.markdown-content > :first-child { margin-top: 0; }
+.markdown-content > :last-child { margin-bottom: 0; }
+.markdown-content pre { background: #fff; border: 1px solid #dde3e8; padding: 10px 12px; border-radius: 4px; }
+.flow-step.sql .markdown-content pre { background: #fff8df; border-left: 4px solid #c08000; }
+.raw-telemetry { max-width: 100%; }
+.raw-telemetry summary { color: #526579; font-size: 0.9rem; }
+.notes-panel { background: white; border: 1px solid #dde3e8; border-left: 4px solid #526579; padding: 12px; margin: 12px 0; }
+.notes-heading, .notes-actions { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.notes-heading { margin-bottom: 8px; }
+.notes-heading span, .notes-actions span { color: #526579; font-size: 0.85rem; }
+.notes-panel textarea { width: 100%; min-height: 96px; box-sizing: border-box; resize: vertical; }
+.notes-actions { margin-top: 8px; }
+.notes-actions .unsaved { color: #a15c00; }
+.notes-actions .error { color: #b42318; }
+.notes-filter { display: flex; align-items: center; gap: 8px; margin: 12px 0; }
+.muted { color: #526579; }
+.dataset-summary { display: flex; flex-wrap: wrap; gap: 16px; margin: 12px 0; color: #526579; }
+.dataset-actions { display: flex; align-items: center; gap: 8px; margin: 12px 0; }
+.bounded-json { max-height: 480px; overflow: auto; border: 1px solid #3c3c3c; border-radius: 4px; padding: 12px; background: #1e1e1e; color: #d4d4d4; }
+.edited-badge { display: inline-block; margin-left: 6px; border: 1px solid #b7791f; border-radius: 4px; padding: 1px 5px; color: #d69e2e; font-size: 12px; font-weight: 600; }
+.code-view { border: 1px solid #3c3c3c; border-radius: 4px; overflow: hidden; margin: 6px 0; white-space: pre; }
+.dataset-source { display: none; }
+.dataset-issues { margin: 12px 0; }
+.flow-view details { background: #f3f5f7; border: 1px solid #dde3e8; margin: 8px 0; }
+.flow-view summary { cursor: pointer; padding: 8px 12px; }
+.flow-view details pre { padding: 12px; }

@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Conversation trace</h1>
+<p>Agent: {{ agent_name }}</p>
+<p class="trace-id">Conversation: {{ conversation_id }}</p>
+<nav class="conversation-tabs" aria-label="Conversation views">
+  <a class="active" href="/conversations/{{ conversation_id | urlencode }}/trace">Trace</a>
+  <a href="/conversations/{{ conversation_id | urlencode }}/flow">Flow</a>
+  <a href="/conversations/{{ conversation_id | urlencode }}/dataset">Eval JSON</a>
+</nav>
+<section class="notes-panel" data-note-panel data-conversation-id="{{ conversation_id }}">
+  <div class="notes-heading"><strong>Notes</strong><span data-note-count>0 / 10,000</span></div>
+  <textarea maxlength="10000" aria-label="Conversation notes" data-note-text>{{ note.notes }}</textarea>
+  <div class="notes-actions">
+    <button type="button" data-note-save>Save</button>
+    <span data-note-status>{% if note.updated_at %}Last saved {{ note.updated_at }}{% else %}Not saved{% endif %}</span>
+  </div>
+</section>
+<p><a href="/conversations">Back to conversations</a></p>
+{% if error %}<div class="warning" role="alert">{{ error }}</div>
+{% else %}
+  {% if truncated %}<div class="warning" role="alert">Telemetry was truncated at 5,000 spans or content records. Reduce the lookback period to see the complete trace.</div>{% endif %}
+  {% if not traces %}<p>No traces found for this conversation in the selected lookback period.</p>{% endif %}
+  {% if traces %}<div class="trace-controls"><button type="button" data-trace-toggle="open">Expand all</button> <button type="button" data-trace-toggle="close">Collapse all</button></div>{% endif %}
+  {% for trace in traces %}
+    <section class="trace-view">
+      <h2 class="trace-id">Trace {{ trace.id }}{% if trace.started %} <small class="trace-started"><time data-time="{{ trace.started }}">{{ trace.started }}</time></small>{% endif %}</h2>
+      {% if not trace.rows %}<p>No dependency spans found for this trace.</p>{% endif %}
+      {% for row in trace.rows %}
+        <details class="span-details">
+          <summary>
+            <span class="span-label" style="padding-left: {{ row.depth * 16 }}px">{{ row.name }} <small>{% if row.timestamp %}<time data-time="{{ row.timestamp }}">{{ row.timestamp }}</time> | {% endif %}{{ row.status }} | {{ "%.1f"|format(row.duration) }} ms</small></span>
+            <span class="track"><span class="bar {{ row.status }}" style="left: {{ '%.3f'|format(row.left) }}%; width: {{ '%.3f'|format(row.width) }}%"></span></span>
+          </summary>
+          <div class="span-content">
+            <div>Span: {{ row.id }} | Target: {{ row.target }}</div>
+            {% if row.sql %}<strong>Fabric-generated SQL</strong><pre class="sql">{{ row.sql }}</pre>{% endif %}
+            {% for field in row.fields %}<strong>{{ field.label }}</strong><div class="code-view" data-code-view>{{ field.value }}</div>{% endfor %}
+          </div>
+        </details>
+      {% endfor %}
+      {% if trace.unmatched %}
+        <details class="unmatched"><summary>Unmatched content ({{ trace.unmatched|length }})</summary>
+          {% for item in trace.unmatched %}<div class="code-view" data-code-view>{{ item }}</div>{% endfor %}
+        </details>
+      {% endif %}
+    </section>
+  {% endfor %}
+  {% if raw_telemetry_text %}
+    <details class="raw-telemetry"><summary>Raw App Insights telemetry JSON</summary>
+      <div class="dataset-actions">
+        <button type="button" data-copy-json="#raw-telemetry-source">Copy raw JSON</button>
+        <a href="/conversations/{{ conversation_id | urlencode }}/raw.json"><button type="button">Download raw JSON</button></a>
+      </div>
+      <pre id="raw-telemetry-source" hidden>{{ raw_telemetry_text }}</pre>
+      <div class="code-view" data-code-view data-code-source="#raw-telemetry-source"></div>
+    </details>
+  {% endif %}
+{% endif %}
+{% endblock %}
