@@ -1,0 +1,6 @@
+# The app runtime and development dependencies are defined in its pyproject.toml.
+-e ./conversation_review_app[dev]
+
+# Notebook dependencies
+ipykernel
+pandas

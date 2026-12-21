@@ -15,6 +15,7 @@ from app.domain.golden import build_golden_dataset
 from app.domain.trace_view import build_trace_view
 from app.settings import (
     Settings,
+    MAX_LOOKBACK_DAYS,
     load_app_insights_config,
     load_settings,
     save_settings,
@@ -42,8 +43,8 @@ def clear_conversation_list_cache():
     _CONVERSATION_LIST_CACHE.clear()
 
 
-def get_cached_conversation_list(app_id: str, agent_name: str, days: int, refresh: bool = False):
-    cache_key = (app_id, agent_name, days)
+def get_cached_conversation_list(app_id: str, agent_name: str, start_date: str, end_date: str, refresh: bool = False):
+    cache_key = (app_id, agent_name, start_date, end_date)
     cached = _CONVERSATION_LIST_CACHE.get(cache_key)
     if refresh:
         _CONVERSATION_LIST_CACHE.pop(cache_key, None)
@@ -112,13 +113,14 @@ def settings_page(request: Request):
 def save_settings_page(
     request: Request,
     agent_name: str = Form(""),
-    lookback_days: int = Form(30),
+    start_date: str = Form(""),
+    end_date: str = Form(""),
 ):
     agent_name = agent_name.strip()
-    errors = validate_settings(agent_name, lookback_days)
+    errors = validate_settings(agent_name, start_date, end_date)
 
     if errors:
-        settings = Settings(agent_name, lookback_days)
+        settings = Settings(agent_name, start_date, end_date)
         return templates.TemplateResponse(request, "settings.html", {
             "title": "Settings",
             "settings": settings,
@@ -127,10 +129,10 @@ def save_settings_page(
         })
 
     connection = open_database()
-    save_settings(connection, Settings(agent_name, lookback_days))
+    save_settings(connection, Settings(agent_name, start_date, end_date))
     clear_conversation_list_cache()
     connection.close()
-    settings = Settings(agent_name, lookback_days)
+    settings = Settings(agent_name, start_date, end_date)
     return templates.TemplateResponse(request, "settings.html", {
         "title": "Settings",
         "settings": settings,
@@ -151,9 +153,9 @@ def settings_agents():
     try:
         rows = ApplicationInsightsClient().query(
             app_insights.app_id,
-            agent_list_query(),
+            agent_list_query(settings.start_date, settings.end_date),
             "",
-            settings.lookback_days * 24,
+            MAX_LOOKBACK_DAYS * 24,
         )
     except TelemetryError as exc:
         return JSONResponse({"detail": str(exc)}, status_code=502)
@@ -175,7 +177,8 @@ def conversations(request: Request, refresh: bool = False):
     cached_result, cache_key = get_cached_conversation_list(
         app_insights.app_id,
         settings.agent_name,
-        settings.lookback_days,
+        settings.start_date,
+        settings.end_date,
         refresh,
     )
     if cached_result is not None:
@@ -184,9 +187,9 @@ def conversations(request: Request, refresh: bool = False):
         try:
             rows = ApplicationInsightsClient().query(
                 app_insights.app_id,
-                conversation_list_query(settings.agent_name),
+                conversation_list_query(settings.agent_name, settings.start_date, settings.end_date),
                 "",
-                settings.lookback_days * 24,
+                MAX_LOOKBACK_DAYS * 24,
             )
             _CONVERSATION_LIST_CACHE[cache_key] = (
                 time.monotonic() + _CONVERSATION_LIST_CACHE_TTL_SECONDS,
@@ -262,7 +265,6 @@ def build_evaluation_export(request: Request):
                 ApplicationInsightsClient(),
                 app_insights.app_id,
                 conversation_id,
-                settings.lookback_days,
             )
             result = build_golden_dataset(data)
             if result["issues"]:
@@ -330,7 +332,7 @@ def conversation_trace(request: Request, conversation_id: str):
     status_code = 200
     try:
         data = load_conversation(
-            ApplicationInsightsClient(), app_insights.app_id, conversation_id, settings.lookback_days
+            ApplicationInsightsClient(), app_insights.app_id, conversation_id
         )
         context["traces"] = build_trace_view(data)
         raw_telemetry = {
@@ -374,7 +376,7 @@ def conversation_flow(request: Request, conversation_id: str):
     status_code = 200
     try:
         data = load_conversation(
-            ApplicationInsightsClient(), app_insights.app_id, conversation_id, settings.lookback_days
+            ApplicationInsightsClient(), app_insights.app_id, conversation_id
         )
         context["traces"] = build_flow_view(data)
         context["truncated"] = data["truncated"]
@@ -420,7 +422,7 @@ def conversation_dataset(request: Request, conversation_id: str):
     status_code = 200
     try:
         data = load_conversation(
-            ApplicationInsightsClient(), app_insights.app_id, conversation_id, settings.lookback_days
+            ApplicationInsightsClient(), app_insights.app_id, conversation_id
         )
         result = build_golden_dataset(data)
         context["issues"] = result["issues"]
@@ -477,7 +479,7 @@ def conversation_dataset_jsonl(conversation_id: str):
 
     try:
         data = load_conversation(
-            ApplicationInsightsClient(), app_insights.app_id, conversation_id, settings.lookback_days
+            ApplicationInsightsClient(), app_insights.app_id, conversation_id
         )
         connection = open_database()
         override = load_override(connection, app_insights.app_id, settings.agent_name, conversation_id)
@@ -554,7 +556,7 @@ def conversation_raw_json(conversation_id: str):
 
     try:
         data = load_conversation(
-            ApplicationInsightsClient(), app_insights.app_id, conversation_id, settings.lookback_days
+            ApplicationInsightsClient(), app_insights.app_id, conversation_id
         )
     except ValueError as exc:
         return JSONResponse({"detail": str(exc)}, status_code=400)

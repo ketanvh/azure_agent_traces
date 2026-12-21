@@ -39,7 +39,7 @@ Open http://127.0.0.1:8000.
 
 ## Main workflows
 
-- `/conversations` lists conversations in the configured lookback window.
+- `/conversations` lists conversations within the selected start and end dates, limited to the most recent 90 days.
 - The checkbox export builds a Foundry evaluation JSONL preview. `Download JSONL` exports one row per selected conversation.
 - `/conversations/{id}/trace` shows spans and raw telemetry details.
 - `/conversations/{id}/flow` shows the turn-by-turn tool flow.
@@ -73,7 +73,7 @@ The app binds locally and serves only the loopback host. Mutating requests requi
 ## Troubleshooting
 
 - **Access denied:** run `az login` and verify Azure CLI access to the Application Insights resource.
-- **No conversations:** confirm the App ID, agent name, and lookback setting.
+- **No conversations:** confirm the App ID, agent name, and selected date range.
 - **Ingestion delay:** telemetry can take several minutes to appear.
 - **Missing developer/system message:** the source trace may not have recorded it. The Dataset page reports this explicitly.
 - **No trace for a selected conversation:** verify the conversation ID; Trace/Flow/Dataset lookup uses the conversation ID and a ±12-hour trace window, not the Conversations list lookback.

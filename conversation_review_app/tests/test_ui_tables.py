@@ -10,7 +10,7 @@ def test_conversations_export_preview_uses_monaco(monkeypatch) -> None:
     from app.settings import AppInsightsConfig, Settings
     import app.web.routes as routes
 
-    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent-Fabric-IQ", 30))
+    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent-Fabric-IQ"))
     monkeypatch.setattr(routes, "load_app_insights_config", lambda: AppInsightsConfig("app"))
     monkeypatch.setattr(routes.ApplicationInsightsClient, "query", lambda self, app_id, kql, tenant_id="", timespan_hours=24: [])
     routes.clear_conversation_list_cache()
@@ -34,7 +34,7 @@ def test_conversations_table_is_resizable_and_sortable(monkeypatch) -> None:
     from app.settings import AppInsightsConfig, Settings
     import app.web.routes as routes
 
-    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent-Fabric-IQ", 30))
+    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent-Fabric-IQ"))
     monkeypatch.setattr(routes, "load_app_insights_config", lambda: AppInsightsConfig("app"))
     monkeypatch.setattr(routes.ApplicationInsightsClient, "query", lambda self, app_id, kql, tenant_id="", timespan_hours=24: [
         {"ConversationId": "conv-1", "FirstSeen": "2026-12-19T17:31:45Z", "LastSeen": "2026-12-19T18:31:45Z", "Traces": 2, "Turns": 3, "FailedSpans": 0}
@@ -60,7 +60,7 @@ def test_conversation_notes_preview_and_tooltip(monkeypatch, tmp_path) -> None:
         return connection
 
     monkeypatch.setattr(routes, "open_database", open_test_database)
-    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent-Fabric-IQ", 30))
+    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent-Fabric-IQ"))
     monkeypatch.setattr(routes, "load_app_insights_config", lambda: AppInsightsConfig("app"))
 
     connection = open_test_database()

@@ -17,9 +17,14 @@
     {% if errors.agent_name %}<div class="error">{{ errors.agent_name }}</div>{% endif %}
   </div>
   <div class="field">
-    <label for="lookback_days">Lookback days</label><br>
-    <input id="lookback_days" name="lookback_days" type="number" min="1" max="90" value="{{ settings.lookback_days }}">
-    {% if errors.lookback_days %}<div class="error">{{ errors.lookback_days }}</div>{% endif %}
+    <label for="start_date">Start date</label><br>
+    <input id="start_date" name="start_date" type="date" value="{{ settings.start_date }}">
+    {% if errors.start_date %}<div class="error">{{ errors.start_date }}</div>{% endif %}
+  </div>
+  <div class="field">
+    <label for="end_date">End date</label><br>
+    <input id="end_date" name="end_date" type="date" value="{{ settings.end_date }}">
+    {% if errors.end_date %}<div class="error">{{ errors.end_date }}</div>{% endif %}
   </div>
   <button type="submit">Save</button>
 </form>

@@ -1,5 +1,6 @@
 import json
 import time
+from datetime import date, timedelta
 
 from app.telemetry.client import ApplicationInsightsClient, QueryError
 
@@ -12,9 +13,19 @@ def kql_literal(value: str) -> str:
     return json.dumps(str(value), ensure_ascii=True)
 
 
-def agent_list_query() -> str:
+def timestamp_range_filter(start_date: str, end_date: str) -> str:
+    start = date.fromisoformat(start_date).isoformat() + "T00:00:00Z"
+    end = (date.fromisoformat(end_date) + timedelta(days=1)).isoformat() + "T00:00:00Z"
+    return (
+        f"| where timestamp >= datetime({start}) "
+        f"and timestamp < datetime({end})"
+    )
+
+
+def agent_list_query(start_date: str, end_date: str) -> str:
     return """
 dependencies
+""" + timestamp_range_filter(start_date, end_date) + """
 | extend agent = tostring(customDimensions["gen_ai.agent.name"]),
          conv = tostring(customDimensions["gen_ai.conversation.id"])
 | where isnotempty(agent)
@@ -24,9 +35,10 @@ dependencies
 """
 
 
-def conversation_list_query(agent_name: str) -> str:
+def conversation_list_query(agent_name: str, start_date: str, end_date: str) -> str:
     return f"""
 dependencies
+{timestamp_range_filter(start_date, end_date)}
 | extend agent = tostring(customDimensions["gen_ai.agent.name"]),
          conv = tostring(customDimensions["gen_ai.conversation.id"]),
          op = tostring(customDimensions["gen_ai.operation.name"])
@@ -41,7 +53,7 @@ dependencies
 
 
 def load_conversation(
-    client: ApplicationInsightsClient, app_id: str, conversation_id: str, days: int
+    client: ApplicationInsightsClient, app_id: str, conversation_id: str
 ) -> dict:
     if not conversation_id.strip() or len(conversation_id) > 200 or not conversation_id.isprintable():
         raise ValueError("Conversation ID must be printable and at most 200 characters.")

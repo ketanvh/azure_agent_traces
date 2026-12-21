@@ -24,7 +24,7 @@ def test_conversation_list_cache_and_manual_refresh(monkeypatch) -> None:
     from app.settings import AppInsightsConfig, Settings
     import app.web.routes as routes
 
-    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent", 30))
+    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent"))
     monkeypatch.setattr(routes, "load_app_insights_config", lambda: AppInsightsConfig("app"))
     routes.clear_conversation_list_cache()
 
@@ -47,7 +47,8 @@ def test_settings_page_renders() -> None:
     response = client.get("/settings")
     assert response.status_code == 200
     assert "Agent name" in response.text
-    assert "Lookback days" in response.text
+    assert "Start date" in response.text
+    assert "End date" in response.text
     assert "Application Insights App ID" not in response.text
 
 
@@ -55,7 +56,7 @@ def test_trace_renders_sql_content_and_unmatched_safely(monkeypatch) -> None:
     from app.settings import AppInsightsConfig, Settings
     import app.web.routes as routes
 
-    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent", 30))
+    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent"))
     monkeypatch.setattr(routes, "load_app_insights_config", lambda: AppInsightsConfig("app"))
     monkeypatch.setattr(routes, "load_conversation", lambda *args: {
         "traces": [{"TraceId": "t", "Started": "2026-01-01T00:00:00Z"}],
@@ -87,7 +88,7 @@ def test_trace_error_and_empty_states(monkeypatch) -> None:
     from app.telemetry.client import QueryError
     import app.web.routes as routes
 
-    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent", 30))
+    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent"))
     monkeypatch.setattr(routes, "load_app_insights_config", lambda: AppInsightsConfig("app"))
     monkeypatch.setattr(routes, "load_conversation", lambda *args: {
         "traces": [], "spans": [], "content": [], "truncated": False
@@ -107,7 +108,7 @@ def test_flow_renders_cards_sql_raw_and_unmatched_safely(monkeypatch) -> None:
     from app.settings import AppInsightsConfig, Settings
     import app.web.routes as routes
 
-    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent", 30))
+    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent"))
     monkeypatch.setattr(routes, "load_app_insights_config", lambda: AppInsightsConfig("app"))
     monkeypatch.setattr(routes, "load_conversation", lambda *args: {
         "traces": [{"TraceId": "t", "Started": "2026-01-01T00:00:00Z"}],
@@ -141,7 +142,7 @@ def test_flow_renders_untimed_and_empty_events(monkeypatch) -> None:
     from app.settings import AppInsightsConfig, Settings
     import app.web.routes as routes
 
-    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent", 30))
+    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent"))
     monkeypatch.setattr(routes, "load_app_insights_config", lambda: AppInsightsConfig("app"))
     monkeypatch.setattr(routes, "load_conversation", lambda *args: {
         "traces": [{"TraceId": "timed"}, {"TraceId": "empty"}],
@@ -161,7 +162,7 @@ def test_dataset_page_and_jsonl_download(monkeypatch) -> None:
     from app.settings import AppInsightsConfig, Settings
     import app.web.routes as routes
 
-    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent", 30))
+    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent"))
     monkeypatch.setattr(routes, "load_app_insights_config", lambda: AppInsightsConfig("app"))
     monkeypatch.setattr(routes, "load_conversation", lambda *args: {
         "traces": [{"TraceId": "t", "Started": "2026-01-01T00:00:00Z"}],
@@ -204,7 +205,7 @@ def test_conversation_notes_save_load_and_validation(monkeypatch, tmp_path) -> N
         return connection
 
     monkeypatch.setattr(routes, "open_database", open_test_database)
-    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent", 30))
+    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent"))
     monkeypatch.setattr(routes, "load_app_insights_config", lambda: AppInsightsConfig("app"))
 
     saved = client.put("/conversations/conv-1/notes", json={"notes": "Follow up with the finance team."})
@@ -231,12 +232,12 @@ def test_evaluation_export_preview_and_jsonl(monkeypatch, tmp_path) -> None:
     from app.settings import AppInsightsConfig, Settings
     import app.web.routes as routes
 
-    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent", 30))
+    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent"))
     monkeypatch.setattr(routes, "load_app_insights_config", lambda: AppInsightsConfig("app"))
     monkeypatch.setattr(
         routes,
         "load_conversation",
-        lambda client, app_id, conversation_id, lookback_days: {"conversation": conversation_id},
+        lambda client, app_id, conversation_id: {"conversation": conversation_id},
     )
     monkeypatch.setattr(
         routes,
@@ -271,7 +272,7 @@ def test_dataset_override_save_reset_and_export_precedence(monkeypatch, tmp_path
         return connection
 
     monkeypatch.setattr(routes, "open_database", open_test_database)
-    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent", 30))
+    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent"))
     monkeypatch.setattr(routes, "load_app_insights_config", lambda: AppInsightsConfig("app"))
 
     golden = '{"messages":[{"role":"user","content":"customer question"},{"role":"assistant","content":"approved answer"}]}'
@@ -313,7 +314,7 @@ def test_dataset_override_rejects_invalid_foundry_format(monkeypatch, tmp_path) 
         return connection
 
     monkeypatch.setattr(routes, "open_database", open_test_database)
-    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent", 30))
+    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent"))
     monkeypatch.setattr(routes, "load_app_insights_config", lambda: AppInsightsConfig("app"))
 
     valid = '{"messages":[{"role":"user","content":"customer question"},{"role":"assistant","content":"approved answer"}]}'
@@ -337,7 +338,7 @@ def test_raw_telemetry_download(monkeypatch, tmp_path) -> None:
     from app.settings import AppInsightsConfig, Settings
     import app.web.routes as routes
 
-    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent", 30))
+    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent"))
     monkeypatch.setattr(routes, "load_app_insights_config", lambda: AppInsightsConfig("app"))
     monkeypatch.setattr(routes, "load_conversation", lambda *args: {
         "traces": [{"TraceId": "trace-1", "Started": "2026-12-20T12:00:00Z"}],
@@ -365,7 +366,7 @@ def test_empty_conversation_notes_delete(monkeypatch, tmp_path) -> None:
         return connection
 
     monkeypatch.setattr(routes, "open_database", open_test_database)
-    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent", 30))
+    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent"))
     monkeypatch.setattr(routes, "load_app_insights_config", lambda: AppInsightsConfig("app"))
 
     assert client.put("/conversations/conv-delete/notes", json={"notes": "Temporary"}).status_code == 200
@@ -387,7 +388,7 @@ def test_flow_error_and_empty_states(monkeypatch) -> None:
     from app.telemetry.client import QueryError
     import app.web.routes as routes
 
-    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent", 30))
+    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent"))
     monkeypatch.setattr(routes, "load_app_insights_config", lambda: AppInsightsConfig("app"))
     monkeypatch.setattr(routes, "load_conversation", lambda *args: {
         "traces": [], "spans": [], "content": [], "truncated": False
