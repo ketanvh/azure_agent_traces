@@ -121,8 +121,13 @@ def test_flow_renders_cards_sql_raw_and_unmatched_safely(monkeypatch) -> None:
     assert response.status_code == 200
     assert response.headers["cache-control"] == "no-store"
     assert "Conversation flow" in response.text
-    assert "Tool 1: sales" in response.text
+    assert "Tool 1 called: sales" in response.text
+    assert "Generated SQL" in response.text
+    assert "Approximate span start" in response.text
+    assert "Span: tool" in response.text
+    assert "No generated SQL" not in response.text
     assert "SELECT" in response.text
+    assert "&lt;safe&gt;" in response.text
     assert 'data-time="2026-01-01T00:00:00Z"' in response.text
     assert "Notes" in response.text and "Conversation notes" in response.text
     assert "View raw telemetry" in response.text
@@ -130,6 +135,26 @@ def test_flow_renders_cards_sql_raw_and_unmatched_safely(monkeypatch) -> None:
     assert "&lt;script&gt;bad&lt;/script&gt;" in response.text
     assert "<script>bad</script>" not in response.text
     assert "Refresh" not in response.text
+
+
+def test_flow_renders_untimed_and_empty_events(monkeypatch) -> None:
+    from app.settings import AppInsightsConfig, Settings
+    import app.web.routes as routes
+
+    monkeypatch.setattr(routes, "load_settings", lambda connection: Settings("Agent", 30))
+    monkeypatch.setattr(routes, "load_app_insights_config", lambda: AppInsightsConfig("app"))
+    monkeypatch.setattr(routes, "load_conversation", lambda *args: {
+        "traces": [{"TraceId": "timed"}, {"TraceId": "empty"}],
+        "spans": [{"operation_Id": "timed", "id": "span", "name": "custom", "operation_ParentId": "parent"}],
+        "content": [], "truncated": False,
+    })
+    response = client.get("/conversations/conv/flow")
+    assert response.status_code == 200
+    assert "Events without timestamps" in response.text
+    assert "Time not recorded" in response.text
+    assert "Parent: parent" in response.text
+    assert "No flow events found in the available telemetry." in response.text
+    assert "No tool call" not in response.text and "No generated SQL" not in response.text
 
 
 def test_dataset_page_and_jsonl_download(monkeypatch) -> None:

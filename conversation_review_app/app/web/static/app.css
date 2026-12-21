@@ -51,6 +51,10 @@ input, button, select { font: inherit; padding: 8px; }
 .flow-step.result { border-color: #28956a; }
 .flow-step.answer { border-color: #0078d4; background: #e9f4ff; }
 .step-title { font-weight: 700; margin-bottom: 4px; }
+.flow-meta { color: #53606a; font-size: 0.85rem; overflow-wrap: anywhere; margin-bottom: 4px; }
+.flow-view .flow-step .flow-meta { background: transparent; border: 0; margin: 4px 0 0; }
+.flow-view .flow-step .flow-meta summary { padding: 0; }
+.flow-untimed { font-size: 0.95rem; margin: 18px 0 8px; }
 .flow-step pre, .flow-view details pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 24rem; overflow: auto; margin: 0; }
 .markdown-content { overflow-wrap: anywhere; }
 .markdown-content > :first-child { margin-top: 0; }

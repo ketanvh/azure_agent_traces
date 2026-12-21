@@ -24,10 +24,17 @@
   {% for trace in traces %}
     <section class="flow-view">
       <h2 class="trace-id">Trace {{ trace.id }}{% if trace.started %} <small class="trace-started"><time data-time="{{ trace.started }}">{{ trace.started }}</time></small>{% endif %}</h2>
+      {% if not trace.cards %}<p>No flow events found in the available telemetry.</p>{% endif %}
       {% for card in trace.cards %}
+        {% if not card.timestamp and (loop.first or loop.previtem.timestamp) %}<h3 class="flow-untimed">Events without timestamps</h3>{% endif %}
         <section class="flow-step {{ card.style }}">
           <div class="step-title">{{ card.title }}</div>
-          <div class="markdown-content">{{ card.markdown | markdown | safe }}</div>
+          {% if card.text %}<div class="markdown-content"><pre>{{ card.text }}</pre></div>{% endif %}
+          <details class="flow-meta"><summary>Details</summary>
+            {% if card.timestamp %}<time data-time="{{ card.timestamp }}">{{ card.timestamp }}</time> | {% endif %}{{ card.time_source }}
+            {% if card.span_id %} | Span: {{ card.span_id }}{% endif %}
+            {% if card.parent_id %} | Parent: {{ card.parent_id }}{% endif %}
+          </details>
         </section>
       {% endfor %}
       {% if trace.unmatched %}

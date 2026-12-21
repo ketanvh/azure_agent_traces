@@ -1,7 +1,22 @@
 import json
+import math
 from datetime import timedelta
 
-from app.domain.common import duration_ms, parse_time, present, property_bag
+from app.domain.common import parse_time, present, property_bag
+
+
+CONTENT_FIELDS = {
+    "input": ("inputmessages", "gen_ai.input.messages", "User asked", "user", "start"),
+    "output": ("outputmessages", "gen_ai.output.messages", "Assistant responded", "answer", "end"),
+    "arguments": ("toolcallarguments", "gen_ai.tool.call.arguments", "Arguments", "", "start"),
+    "result": ("toolcallresult", "gen_ai.tool.call.result", "Result", "result", "end"),
+    "instructions": ("systeminstructions", "gen_ai.system_instructions", "Instructions", "", "start"),
+    "definitions": ("tooldefinitions", "gen_ai.tool.definitions", "Tool definitions", "", "start"),
+}
+
+ATTRIBUTE_FIELDS = {
+    "fabric.data_agent.tool.generated_query": {"label": "Generated SQL", "style": "sql", "language": "sql"},
+}
 
 
 def _markdown_fence(text: str, language: str) -> str:
@@ -69,19 +84,11 @@ def _role_messages(value: str, role: str) -> list[str]:
 
 
 def _content_fields(node: dict, records: list[dict]) -> dict:
-    fields = {"input": [], "output": [], "arguments": [], "result": [], "instructions": [], "definitions": []}
-    key_map = {
-        "input": ("inputmessages", "gen_ai.input.messages"),
-        "output": ("outputmessages", "gen_ai.output.messages"),
-        "arguments": ("toolcallarguments", "gen_ai.tool.call.arguments"),
-        "result": ("toolcallresult", "gen_ai.tool.call.result"),
-        "instructions": ("systeminstructions", "gen_ai.system_instructions"),
-        "definitions": ("tooldefinitions", "gen_ai.tool.definitions"),
-    }
-    for name, (record_key, prop_key) in key_map.items():
+    fields = {}
+    for name, (record_key, prop_key, _, _, _) in CONTENT_FIELDS.items():
         values = []
         for record in records:
-            value = present(record.get(record_key))
+            value = present(_fold(record).get(record_key))
             if value and value not in values:
                 values.append(value)
         inline = present(node["props"].get(prop_key))
@@ -89,6 +96,35 @@ def _content_fields(node: dict, records: list[dict]) -> dict:
             values.append(inline)
         fields[name] = values
     return fields
+
+
+def _span_end(start, duration):
+    if start is None or duration is None:
+        return None
+    try:
+        value = float(duration)
+        if not math.isfinite(value) or value < 0:
+            return None
+        return start + timedelta(milliseconds=value)
+    except (ValueError, TypeError, OverflowError):
+        return None
+
+
+def _field_applies(node: dict, config: dict) -> bool:
+    matches = config.get("matches", {})
+    return all(present(node.get(key)) == str(value) for key, value in matches.get("span", {}).items()) and all(
+        present(node["props"].get(key)) == str(value) for key, value in matches.get("attributes", {}).items()
+    )
+
+
+def _is_tool(node: dict) -> bool:
+    operation = present(node["props"].get("gen_ai.operation.name")).lower()
+    return operation == "execute_tool" or present(node.get("name")).lower().startswith("execute_tool")
+
+
+def _node_name(node: dict) -> str:
+    return (present(node["props"].get("gen_ai.tool.name")) or present(node.get("name"))
+            or present(node["props"].get("gen_ai.operation.name")) or "Unnamed span")
 
 
 def build_flow_view(data: dict) -> list[dict]:
@@ -105,12 +141,7 @@ def build_flow_view(data: dict) -> list[dict]:
             node["span_id"] = present(span.get("id"))
             node["parent_id"] = present(span.get("operation_ParentId"))
             node["start"] = parse_time(span.get("timestamp"))
-            node["duration"] = duration_ms(span.get("duration"))
-            node["end"] = (
-                node["start"] + timedelta(milliseconds=node["duration"])
-                if node["start"] is not None
-                else None
-            )
+            node["end"] = _span_end(node["start"], span.get("duration"))
             node["content"] = []
             nodes.append(node)
             if node["span_id"] and node["span_id"] not in by_id:
@@ -130,100 +161,115 @@ def build_flow_view(data: dict) -> list[dict]:
             else:
                 unmatched.append(record)
 
-        tools = []
-        for node in nodes:
-            operation = str(node["props"].get("gen_ai.operation.name") or "").lower()
-            name = str(node.get("name") or "").lower()
-            if operation == "execute_tool" or name.startswith("execute_tool"):
-                tools.append(node)
-        fallback_time = parse_time("1970-01-01T00:00:00Z")
-        tools.sort(key=lambda node: node["start"] or fallback_time)
-        tool_numbers = {id(node): index + 1 for index, node in enumerate(tools)}
+        tool_nodes = [node for node in nodes if _is_tool(node)]
+        tool_nodes.sort(key=lambda node: (node["start"] is None, node["start"] or parse_time("1970-01-01T00:00:00Z")))
+        tool_numbers = {id(node): index + 1 for index, node in enumerate(tool_nodes)}
 
         def parent_tool(node):
-            seen = set()
             parent_id = node["parent_id"]
+            seen = {node["span_id"]}
             while parent_id in by_id and parent_id not in seen:
                 seen.add(parent_id)
                 parent = by_id[parent_id]
                 if id(parent) in tool_numbers:
-                    return tool_numbers[id(parent)], False
+                    return parent
                 parent_id = parent["parent_id"]
-            return None, False
+            return None
 
-        inputs = []
-        outputs = []
-        for node in nodes:
-            fields = _content_fields(node, node["content"])
-            operation = str(node["props"].get("gen_ai.operation.name") or "").lower()
-            name = str(node.get("name") or "").lower()
-            agent = operation in ("invoke_agent", "execute_agent") or name.startswith(("invoke_agent", "execute_agent"))
-            rank = (0 if agent else 1, 0)
-            for value in fields["input"]:
-                messages = _role_messages(value, "user")
-                if messages:
-                    inputs.append((rank, node["start"] or fallback_time, messages[-1]))
-            for value in fields["output"]:
-                messages = _role_messages(value, "assistant")
-                if messages:
-                    outputs.append((rank, node["start"] or fallback_time, messages[-1]))
-
-        user_text = min(inputs, key=lambda item: (item[0], item[1]))[2] if inputs else ""
-        answer_text = ""
-        answer_title = "6. Agent returned"
-        if outputs:
-            best_rank = min(item[0] for item in outputs)
-            candidates = [item for item in outputs if item[0] == best_rank]
-            answer_text = max(candidates, key=lambda item: item[1])[2]
-            if best_rank != (0, 0):
-                answer_title = "6. Recorded agent response (final not confirmed)"
-
-        cards = [_card("1. User asked", user_text or "Not recorded in the available telemetry.", "user")]
         events = []
-        for node in tools:
-            number = tool_numbers[id(node)]
-            parent, inferred = parent_tool(node)
+        for node_index, node in enumerate(nodes):
             props = node["props"]
-            name = present(props.get("gen_ai.tool.name")) or present(node.get("name")) or "Unnamed tool"
-            target = present(node.get("target"))
-            label = f"Tool {number}: {name}"
-            if target:
-                label += f" | {target}"
-            if parent:
-                label += f" | {'likely called by' if inferred else 'called by'} Tool {parent}" + (" (timing)" if inferred else "")
-            success = str(node.get("success")).lower()
-            status = {"true": "succeeded", "false": "failed"}.get(success, "unknown")
+            operation = present(props.get("gen_ai.operation.name"))
+            name = _node_name(node)
+            is_tool = id(node) in tool_numbers
+            owner = node if is_tool else parent_tool(node)
+            owner_label = f"Tool {tool_numbers[id(owner)]}: {_node_name(owner)}" if owner else ""
+
+            def add_event(title, text, style, language, when, provenance):
+                card = _card(title, text, style, language)
+                card.update({
+                    "span_id": node["span_id"], "parent_id": node["parent_id"],
+                    "operation": operation, "timestamp": when.isoformat() if when else "",
+                    "time_source": provenance if when else "Time not recorded",
+                })
+                events.append((when, node_index, len(events), card))
+
+            details = []
+            if target := present(node.get("target")):
+                details.append(f"Target: {target}")
+            status = {"true": "succeeded", "false": "failed"}.get(str(node.get("success")).lower())
+            if status:
+                details.append(f"Status: {status}")
             fields = _content_fields(node, node["content"])
-            arguments = fields["arguments"]
-            results = fields["result"]
-            sql = present(props.get("fabric.data_agent.tool.generated_query"))
-            start = node["start"] or fallback_time
-            events.append((start, 0, number, _card("2. Tool called", label + f" | {status}", "tool")))
-            argument_text = "\n\n".join(arguments) or "Not recorded in the available telemetry."
-            events.append((start, 0, number, _card("3. Passed to tool", argument_text, "", "json" if argument_text.startswith(("{", "[")) else "text")))
-            if sql:
-                events.append((start, 1, number, _card(f"4. Tool {number} generated SQL", sql, "sql", "sql")))
-            result_text = "\n\n".join(results) or "Not recorded in the available telemetry."
-            end = node["end"] or start
-            events.append((end, 2, number, _card(f"5. Tool {number} returned", result_text, "result", "json" if result_text.startswith(("{", "[")) else "text")))
+            operation_kind = (operation or present(node.get("name"))).lower().split(" ", 1)[0]
+            has_messages = any(_role_messages(value, "user") for value in fields["input"]) or any(
+                _role_messages(value, "assistant") for value in fields["output"]
+            )
+            if is_tool or operation_kind not in ("invoke_agent", "execute_agent", "chat") or not has_messages:
+                title = f"Tool {tool_numbers[id(node)]} called: {name}" if is_tool else f"Operation: {name}"
+                if is_tool and (parent := parent_tool(node)):
+                    title += f" (within Tool {tool_numbers[id(parent)]})"
+                elif not is_tool and owner:
+                    title += f" (within {owner_label})"
+                add_event(title, " | ".join(details), "tool" if is_tool else "", "", node["start"], "Span start")
 
-        for node in nodes:
-            sql = present(node["props"].get("fabric.data_agent.tool.generated_query"))
-            if not sql:
-                continue
-            owner = tool_numbers.get(id(node)) or parent_tool(node)[0]
-            if not any(event[3]["text"] == sql for event in events):
-                label = f"4. Tool {owner} generated SQL" if owner else "4. Generated SQL (tool span not identified)"
-                events.append((node["start"] or fallback_time, 1, owner or 0, _card(label, sql, "sql", "sql")))
+            for key, (_, _, label, style, phase) in CONTENT_FIELDS.items():
+                for value in fields[key]:
+                    if key in ("input", "output"):
+                        messages = _role_messages(value, "user" if key == "input" else "assistant")
+                        if not messages:
+                            continue
+                        value = messages[-1]
+                        if key == "input":
+                            parent_id = node["parent_id"]
+                            seen = {node["span_id"]}
+                            copied = False
+                            while parent_id in by_id and parent_id not in seen:
+                                seen.add(parent_id)
+                                parent = by_id[parent_id]
+                                parent_fields = _content_fields(parent, parent["content"])
+                                parent_messages = [_role_messages(item, "user") for item in parent_fields["input"]]
+                                if any(messages and value == messages[-1] for messages in parent_messages):
+                                    copied = True
+                                    break
+                                parent_id = parent["parent_id"]
+                            if copied:
+                                continue
+                        if key == "output":
+                            parent_id = node["parent_id"]
+                            seen = {node["span_id"]}
+                            copied = False
+                            while parent_id in by_id and parent_id not in seen:
+                                seen.add(parent_id)
+                                parent = by_id[parent_id]
+                                parent_owner = parent if id(parent) in tool_numbers else parent_tool(parent)
+                                if parent_owner is owner:
+                                    parent_fields = _content_fields(parent, parent["content"])
+                                    parent_messages = [_role_messages(item, "assistant") for item in parent_fields["output"]]
+                                    if any(messages and value == messages[-1] for messages in parent_messages):
+                                        copied = True
+                                        break
+                                parent_id = parent["parent_id"]
+                            if copied:
+                                continue
+                    when = node["end"] if phase == "end" and node["end"] else node["start"]
+                    provenance = "Estimated span end" if phase == "end" and node["end"] else "Approximate span start"
+                    language = "json" if value.startswith(("{", "[")) else "text"
+                    title = f"Arguments for {owner_label}" if owner and key == "arguments" else (
+                        f"Result from {owner_label}" if owner and key == "result" else label
+                    )
+                    if owner and key == "output":
+                        title = f"Assistant message within {owner_label}"
+                    add_event(title, value, style, language, when, provenance)
 
-        events.sort(key=lambda event: (event[0], event[1], event[2]))
-        if events:
-            cards.extend(event[3] for event in events)
-        else:
-            cards.append(_card("2. Tool called", "No tool call found in the available dependency spans.", "tool"))
-        if not any(card["style"] == "sql" for card in cards):
-            cards.append(_card("4. Generated SQL", "No generated SQL recorded in the available dependency spans.", "sql"))
-        cards.append(_card(answer_title, answer_text or "Not recorded in the available telemetry.", "answer"))
+            for key, config in ATTRIBUTE_FIELDS.items():
+                value = present(props.get(key))
+                if value and _field_applies(node, config):
+                    title = f"{config['label']} ({owner_label})" if owner else config["label"]
+                    add_event(title, value, config["style"], config["language"], node["start"], "Approximate span start")
+
+        events.sort(key=lambda event: (event[0] is None, event[0] or parse_time("1970-01-01T00:00:00Z"), event[1], event[2]))
+        cards = [event[3] for event in events]
 
         raw = {"dependencies": [dict(span) for span in data["spans"] if present(span.get("operation_Id")) == trace_id], "genAIContent": trace_content}
         traces.append({
